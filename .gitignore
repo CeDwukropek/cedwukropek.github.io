@@ -23,3 +23,13 @@ node_modules
 # Firebase
 config.json
 key.json
+
+# Bambu probe output
+bambu_probe_dump.json
+
+# Bambu tracker
+python/.env
+python/data/
+tracker_state.json
+__pycache__/
+.venv/

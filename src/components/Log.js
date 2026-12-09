@@ -22,7 +22,11 @@ function Log({ log, filaments }) {
 
   // Find the corresponding filament name based on log's filamentID
   const filament = filaments.find((f) => f.id === log.filamentID);
-  const name = filament ? filament.name : `id: ${log.filamentId}`;
+  const name = filament
+    ? filament.name
+    : log.color
+    ? `nieprzypisany ${log.type || ""} #${log.color}`
+    : `id: ${log.filamentID}`;
   const formattedTime = formatRelativeDate(log.time.seconds);
 
   /**
