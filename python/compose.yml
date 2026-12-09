@@ -1,0 +1,8 @@
+services:
+  tracker:
+    build: .
+    env_file: .env
+    volumes:
+      - ./data:/data
+      - ./key.json:/config/key.json:ro
+    restart: unless-stopped

@@ -4,6 +4,11 @@ import "./FilamentDetails.css";
 import { useFilament } from "../hooks/useFilaments";
 import FilamentUsageChart from "../components/FilamentUsageChart";
 import { useLogs } from "../hooks/useLogs"; // przykład
+import { doc, updateDoc, deleteField } from "firebase/firestore";
+import { db } from "../config/firebase";
+
+// shortcut: fixed list, add a place here; move to Firestore if locations change often
+const LOCATIONS = ["Kraków", "Dom rodzinny"];
 
 function FilamentDetail() {
   const { id } = useParams();
@@ -28,6 +33,23 @@ function FilamentDetail() {
       ...prev,
       [section]: !prev[section],
     }));
+  };
+
+  const setLocation = (value) =>
+    updateDoc(doc(db, "filaments", id), {
+      "tags.location": value ? [value] : deleteField(),
+    }).catch((e) => alert(`Nie udało się zapisać lokalizacji: ${e.message}`));
+
+  // Hex color the Bambu tracker matches prints against (python/bambu_tracker.py)
+  const setBambuColor = (value) => {
+    const hex = value.replace("#", "").trim().toUpperCase();
+    if (hex && !/^[0-9A-F]{6}$/.test(hex)) {
+      alert("Kolor w formacie hex, np. F72323");
+      return;
+    }
+    updateDoc(doc(db, "filaments", id), {
+      bambuColor: hex || deleteField(),
+    }).catch((e) => alert(`Nie udało się zapisać koloru: ${e.message}`));
   };
 
   if (!filament) return <p>Ładowanie...</p>;
@@ -123,6 +145,37 @@ function FilamentDetail() {
         <p>
           <b>Kolor: </b>
           {sortedTags[3]?.tag}
+        </p>
+        <p>
+          <b>Lokalizacja: </b>
+          <select
+            className="select"
+            aria-label="Lokalizacja filamentu"
+            value={filament.tags?.location?.[0] || ""}
+            onChange={(e) => setLocation(e.target.value)}
+          >
+            <option value="">— brak —</option>
+            {LOCATIONS.map((l) => (
+              <option key={l} value={l}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </p>
+        <p>
+          <b>Kolor w Bambu: </b>
+          <input
+            className="select"
+            aria-label="Kolor filamentu w Bambu Studio (hex)"
+            placeholder="np. F72323"
+            size={8}
+            key={filament.bambuColor || ""}
+            defaultValue={filament.bambuColor || ""}
+            onBlur={(e) => {
+              if (e.target.value.replace("#", "").trim().toUpperCase() !== (filament.bambuColor || ""))
+                setBambuColor(e.target.value);
+            }}
+          />
         </p>
       </div>
 
