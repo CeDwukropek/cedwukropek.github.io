@@ -6,9 +6,7 @@ import FilamentUsageChart from "../components/FilamentUsageChart";
 import { useLogs } from "../hooks/useLogs"; // przykład
 import { doc, updateDoc, deleteField } from "firebase/firestore";
 import { db } from "../config/firebase";
-
-// shortcut: fixed list, add a place here; move to Firestore if locations change often
-const LOCATIONS = ["Kraków", "Dom rodzinny"];
+import { LOCATIONS } from "../utils/locations";
 
 function FilamentDetail() {
   const { id } = useParams();

@@ -7,6 +7,9 @@ const colorMap = {
   Yellow: "#e6e659",
   Orange: "#f5b43b",
   Gray: "#808080",
+  Pink: "#e05fa3",
+  Purple: "#8e44ad",
+  Brown: "#8b5a2b",
 };
 
 // Deterministic: same label -> same color on every render (used to be random).
@@ -25,5 +28,8 @@ function hashColor(str) {
 }
 
 export function stringToColor(str) {
-  return colorMap[str] || hashColor(String(str));
+  str = String(str);
+  // "Pearl Black", "Lemon Yellow" -> the base color they contain
+  const base = Object.keys(colorMap).find((k) => new RegExp(`\\b${k}\\b`, "i").test(str));
+  return colorMap[str] || colorMap[base] || hashColor(str);
 }
