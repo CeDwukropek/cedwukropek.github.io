@@ -109,13 +109,18 @@ function UsageChart({ logs, filaments }) {
 
       <small>
         <span style={{ color: "var(--text-50)" }}>Total:</span>{" "}
-        {Number(totalUsage).toLocaleString("pl-PL")}g
+        {Number(totalUsage).toLocaleString("pl-PL", { maximumFractionDigits: 0 })}g
         {diff !== null && (
           <span
-            style={{ marginLeft: "0.5rem", color: diff >= 0 ? "red" : "green" }}
+            style={{
+              marginLeft: "0.5rem",
+              color: diff >= 0 ? "var(--quantity-low)" : "var(--quantity-high)",
+            }}
           >
+            <span aria-hidden="true">{diff >= 0 ? "▲" : "▼"}</span>{" "}
             {diff >= 0 ? "+" : ""}
-            {diff}% vs poprzedni okres ({prevTotalUsage}g)
+            {diff}% vs poprzedni okres (
+            {Number(prevTotalUsage).toLocaleString("pl-PL", { maximumFractionDigits: 0 })}g)
           </span>
         )}
       </small>

@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { useAuth } from "../hooks/useAuth";
 import FilamentCard from "../components/FilamentCard";
 import SearchBar from "../components/SearchBar";
 import Dashboard from "../components/Dashboard";
@@ -10,7 +12,8 @@ import UsageChart from "../components/UsageChart";
 import { LOCATIONS, LOW_STOCK_G } from "../utils/locations";
 
 function Home() {
-  const { filaments } = useFilaments();
+  const { filaments, loading } = useFilaments();
+  const { user, isAdmin } = useAuth();
   const { logs } = useLogs();
   const [search, setSearch] = useState("");
   const [selectedTags, setSelectedTags] = useState([]);
@@ -84,6 +87,13 @@ function Home() {
         />
       </div>
 
+      {user && !isAdmin && (
+        <p className="notice" role="status">
+          Zalogowano jako {user.email}, ale to konto nie ma uprawnień do edycji. Aby je
+          nadać, utwórz w Firestore dokument <code>admins/{user.uid}</code>.
+        </p>
+      )}
+
       <Stats filaments={here} logs={hereLogs} />
 
       <div className="layout">
@@ -98,13 +108,18 @@ function Home() {
             >
               Kończy się
             </button>
+            {isAdmin && (
+              <Link to="/add" className="button-link">
+                + Dodaj filament
+              </Link>
+            )}
           </div>
-          <div className="grid">
-            {filtered.map((f) => (
-              <FilamentCard key={f.id} filament={f} />
-            ))}
+          <div className="grid" aria-busy={loading}>
+            {loading
+              ? [1, 2, 3, 4, 5, 6].map((i) => <div key={i} className="card skeleton" />)
+              : filtered.map((f) => <FilamentCard key={f.id} filament={f} />)}
           </div>
-          {filtered.length === 0 && (
+          {!loading && filtered.length === 0 && (
             <p className="empty-note">Brak filamentów dla wybranych filtrów.</p>
           )}
         </section>

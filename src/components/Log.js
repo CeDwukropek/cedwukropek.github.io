@@ -1,6 +1,17 @@
 import { formatRelativeDate } from "../utils/date";
 import { db } from "../config/firebase";
-import { updateDoc, doc, increment, getDoc } from "firebase/firestore";
+import {
+  updateDoc,
+  doc,
+  increment,
+  getDoc,
+  addDoc,
+  deleteDoc,
+  collection,
+  serverTimestamp,
+} from "firebase/firestore";
+import { useAuth } from "../hooks/useAuth";
+import { usedGrams } from "../utils/stats";
 import DeleteModal from "./DeleteModal.js";
 import { useState, useRef, useEffect } from "react";
 import "./Logs.css";
@@ -19,6 +30,7 @@ function Log({ log, filaments }) {
   const [remaining, setRemaining] = useState(null);
   // Ref to store the interval ID for the timer
   const intervalRef = useRef(null);
+  const { isAdmin } = useAuth();
 
   // Find the corresponding filament name based on log's filamentID
   const filament = filaments.find((f) => f.id === log.filamentID);
@@ -270,6 +282,51 @@ function Log({ log, filaments }) {
     setShowModal(false);
   };
 
+  /**
+   * Prints the same model again: a new "sliced" log with the planned amount,
+   * deducted from the filament like a fresh slice.
+   */
+  const repeatPrint = async () => {
+    const planned = -Math.abs(log.quantity);
+    try {
+      await addDoc(collection(db, "logs"), {
+        filamentID: log.filamentID,
+        quantity: planned,
+        time: serverTimestamp(),
+        status: "sliced",
+        estimated_time: log.estimated_time || "",
+        progress: 0,
+        ...(log.job ? { job: log.job } : {}),
+      });
+      await updateDoc(doc(db, "filaments", log.filamentID), {
+        quantity: increment(planned),
+      });
+    } catch (err) {
+      alert(`Nie udało się powtórzyć wydruku: ${err.message}`);
+    }
+  };
+
+  /**
+   * Deletes the log and gives the grams it took back to the filament.
+   */
+  const deleteLog = async () => {
+    const grams = log.quantity < 0 ? usedGrams(log) : -log.quantity;
+    const msg = `Usunąć ten log? ${
+      filament ? `Do „${filament.name}” wróci ${grams.toFixed(2)} g.` : ""
+    }`;
+    if (!window.confirm(msg)) return;
+    try {
+      if (filament) {
+        await updateDoc(doc(db, "filaments", log.filamentID), {
+          quantity: increment(Math.round(grams * 100) / 100),
+        });
+      }
+      await deleteDoc(doc(db, "logs", log.id));
+    } catch (err) {
+      alert(`Nie udało się usunąć logu: ${err.message}`);
+    }
+  };
+
   const calculateProgress = (log) => {
     const total = parseTime(log.estimated_time);
 
@@ -304,6 +361,7 @@ function Log({ log, filaments }) {
       </small>
       {/* Display filament name */}
       <small>{name}</small>
+      {log.job && <small className="text-50 log-job">{log.job}</small>}
       {/* Display formatted log time */}
       <small className="date">{formattedTime}</small>
 
@@ -341,14 +399,14 @@ function Log({ log, filaments }) {
           )}
 
         {/* Timer controls based on log status */}
-        {log.status === "sliced" && (
+        {isAdmin && log.status === "sliced" && (
           <>
             <button onClick={startTimer} style={{ color: "var(--accent)" }}>
               <small>Start Timer</small>
             </button>
           </>
         )}
-        {log.status === "printing" && (
+        {isAdmin && log.status === "printing" && (
           <>
             <button
               onClick={stopTimer}
@@ -358,26 +416,48 @@ function Log({ log, filaments }) {
             </button>
           </>
         )}
-        {log.status === "stopped" && (
+        {isAdmin && (log.status === "printing" || log.status === "stopped") && (
           <>
             <button
-              onClick={continueTimer}
-              style={{ color: "var(--quantity-high)", marginRight: "0.5rem" }}
+              onClick={finishTimer}
+              style={{ color: "var(--quantity-high)", marginLeft: "0.5rem" }}
             >
-              <small>Continue</small>
+              <small>Zakończony</small>
             </button>
             <button
               onClick={failTimer}
-              style={{ color: "var(--quantity-low)" }}
+              style={{ color: "var(--quantity-low)", marginLeft: "0.5rem" }}
             >
-              <small>Failed</small>
+              <small>Anulowany</small>
+            </button>
+          </>
+        )}
+        {isAdmin && log.status === "stopped" && (
+          <>
+            <button
+              onClick={continueTimer}
+              style={{ color: "var(--quantity-high)", marginLeft: "0.5rem" }}
+            >
+              <small>Continue</small>
             </button>
           </>
         )}
       </div>
 
       {/* "Edit" button to show the delete modal */}
-      {!showModal &&
+      {isAdmin && (log.status === "finished" || log.status === "failed") &&
+        log.source !== "bambu" && log.filamentID && (
+          <button className="edit-button" onClick={repeatPrint}>
+            <small>powtórz</small>
+          </button>
+        )}
+      {isAdmin && (
+        <button className="edit-button" onClick={deleteLog}>
+          <small>usuń</small>
+        </button>
+      )}
+      {isAdmin &&
+        !showModal &&
         log.status !== "printing" &&
         log.status !== "sliced" &&
         log.status !== "stopped" && (

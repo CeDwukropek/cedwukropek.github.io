@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Routes, Route } from "react-router-dom";
 import Home from "./pages/Home";
 import FilamentDetail from "./pages/FilamentDetail";
+import FilamentForm from "./pages/FilamentForm";
 import Header from "./components/Header";
 
 function App() {
@@ -20,6 +21,8 @@ function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/filament/:id" element={<FilamentDetail />} />
+        <Route path="/filament/:id/edit" element={<FilamentForm />} />
+        <Route path="/add" element={<FilamentForm />} />
       </Routes>
     </div>
   );

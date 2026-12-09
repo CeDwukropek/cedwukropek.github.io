@@ -1,10 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { collection, onSnapshot, doc } from "firebase/firestore";
 import { db } from "../config/firebase";
 
 // Hook do całej kolekcji
 export function useFilaments() {
   const [filaments, setFilaments] = useState([]);
+  const [loading, setLoading] = useState(true);
   useEffect(() => {
     const colRef = collection(db, "filaments");
 
@@ -14,11 +15,12 @@ export function useFilaments() {
         ...doc.data(),
       }));
       setFilaments(data);
+      setLoading(false);
     });
 
     return () => unsubscribe();
   }, []);
-  return { filaments };
+  return { filaments, loading };
 }
 
 // Hook do pojedynczego dokumentu
@@ -26,6 +28,7 @@ export function useFilament(id) {
   const [filament, setFilament] = useState(null);
   const [note, setNote] = useState("");
   const [openSections, setOpenSections] = useState({});
+  const noteLoadedFor = useRef(null);
 
   useEffect(() => {
     if (!id) return; // bezpieczny guard wewnątrz efektu
@@ -37,8 +40,12 @@ export function useFilament(id) {
         const f = { id: docSnap.id, ...docSnap.data() };
         setFilament(f);
 
-        // Ładowanie notatki z localStorage
-        setNote(localStorage.getItem(`note-${id}`) || "");
+        // Note from Firestore (falls back to an old browser-only note); loaded once per
+        // filament so later updates (e.g. quantity from the tracker) don't wipe typing.
+        if (noteLoadedFor.current !== id) {
+          noteLoadedFor.current = id;
+          setNote(f.note ?? localStorage.getItem(`note-${id}`) ?? "");
+        }
 
         if (f.settings) {
           const allOpen = Object.keys(f.settings).reduce((acc, section) => {

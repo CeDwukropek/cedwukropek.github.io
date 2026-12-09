@@ -1,0 +1,30 @@
+// Firestore security rules for the filament library.
+// Apply: Firebase console -> Firestore Database -> Rules -> paste this file -> Publish.
+//
+// Everyone can read. Only signed-in users listed in the "admins" collection can write:
+// create a document admins/<your uid> (any fields, e.g. note: "me"). The app shows your uid
+// after you sign in. The Python scripts use a service account key and are not affected.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    match /filaments/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /logs/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /admins/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+  }
+}

@@ -88,6 +88,15 @@
   text-align: left;
 }
 
+.edit-button + .edit-button {
+  margin-left: 0.75rem;
+}
+
+.log-job {
+  display: block;
+  font-style: italic;
+}
+
 .edit-button:hover {
   cursor: pointer;
   background: transparent;

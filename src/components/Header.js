@@ -1,8 +1,11 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import DarkModeToggle from "./DarkModeToggle";
+import { useAuth, signInWithGoogle, logOut } from "../hooks/useAuth";
 
 function Header({ darkMode, setDarkMode }) {
+  const { user, ready } = useAuth();
+
   return (
     <header>
       <Link to="/">
@@ -15,10 +18,23 @@ function Header({ darkMode, setDarkMode }) {
           <span className="header">Biblioteka Filamentów</span>
         </h1>
       </Link>
-      <DarkModeToggle
-        isDarkMode={darkMode}
-        toggleDarkMode={() => setDarkMode(!darkMode)}
-      />
+      <div className="header-actions">
+        {ready &&
+          (user ? (
+            <button className="account" onClick={logOut} title={`Wyloguj (${user.email})`}>
+              {user.photoURL && <img src={user.photoURL} alt="" referrerPolicy="no-referrer" />}
+              <span>Wyloguj</span>
+            </button>
+          ) : (
+            <button className="account" onClick={signInWithGoogle}>
+              Zaloguj przez Google
+            </button>
+          ))}
+        <DarkModeToggle
+          isDarkMode={darkMode}
+          toggleDarkMode={() => setDarkMode(!darkMode)}
+        />
+      </div>
     </header>
   );
 }

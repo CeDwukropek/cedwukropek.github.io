@@ -20,6 +20,13 @@ import {
 } from "date-fns";
 import { pl } from "date-fns/locale";
 
+// Grams a log really used: a failed/cancelled print keeps the planned amount in
+// `quantity` and the printed share in `progress` (%).
+export const usedGrams = (log) =>
+  log.status === "failed"
+    ? Math.abs(log.quantity) * ((log.progress || 0) / 100)
+    : Math.abs(log.quantity);
+
 export function getUsageBy(
   logs,
   filaments = [],
@@ -103,7 +110,7 @@ export function getUsageBy(
 
       if (!grouped[groupKey]) grouped[groupKey] = {};
       grouped[groupKey][key] =
-        (grouped[groupKey][key] || 0) + Math.abs(log.quantity);
+        (grouped[groupKey][key] || 0) + usedGrams(log);
     });
     return grouped;
   };
@@ -112,8 +119,8 @@ export function getUsageBy(
   const prevGrouped = groupLogs(prevLogs);
 
   // sumy
-  const totalUsage = currentLogs.reduce((s, l) => s + Math.abs(l.quantity), 0);
-  const prevTotalUsage = prevLogs.reduce((s, l) => s + Math.abs(l.quantity), 0);
+  const totalUsage = currentLogs.reduce((s, l) => s + usedGrams(l), 0);
+  const prevTotalUsage = prevLogs.reduce((s, l) => s + usedGrams(l), 0);
 
   // PRZESUNIĘCIE poprzedniego okresu *o ten sam okres* do przodu,
   // żeby wpasować go w bieżące rawLabels (np. poprzedni tydzień -> current week)

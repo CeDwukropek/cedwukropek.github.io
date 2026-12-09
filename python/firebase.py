@@ -16,12 +16,15 @@ import traceback
 
 try:
     # --- FIREBASE SETTINGS ---
-    # Replace the "config.json" with your own config file.
-    # Remember to have two similar "config.json" files:
-    # 1. One in the same directory as this script for this script to read.
-    # 2. One in the "public/config" directory of your web project to allow the web app to read it.
-    # TODO change this weird issue, no need to have two files lol.
-    FIREBASE_API_KEY = os.path.join(os.path.dirname(__file__), "config.json")
+    # This script needs the SERVICE ACCOUNT key (Firebase console -> Project settings ->
+    # Service accounts -> Generate new private key), saved next to this script as key.json.
+    # It is not the same file as the web app's src/config/config.json (public web config):
+    # the two are different credentials, so there are two files on purpose. Never commit key.json.
+    # Service account key; key.json is the name the Bambu tracker uses too (config.json still works).
+    _here = os.path.dirname(__file__)
+    FIREBASE_API_KEY = os.path.join(_here, "key.json")
+    if not os.path.exists(FIREBASE_API_KEY):
+        FIREBASE_API_KEY = os.path.join(_here, "config.json")
     print(os.path.dirname(__file__))
 
     # --- SCRIPT LOGIC ---
@@ -57,7 +60,7 @@ try:
         return filament_g, filament_name, estimated_time
 
 
-    def send_to_firebase(filament_g, filament_name, estimated_time):
+    def send_to_firebase(filament_g, filament_name, estimated_time, job_name=None):
         print("=== Inicialization Firebase ===")
         cred = credentials.Certificate(FIREBASE_API_KEY)
         firebase_admin.initialize_app(cred)
@@ -92,6 +95,8 @@ try:
             'estimated_time': estimated_time,
             'progress': 0
         }
+        if job_name:
+            log_data['job'] = job_name
         # update document in Firestore
         db.collection('filaments').document(filament_id).update({'quantity': new_quantity})
         print(f"Updated quantity.")
@@ -113,7 +118,10 @@ try:
         g, n, t = read_filament_data_from_gcode(gcode_file)
 
         if g is not None and n is not None and t is not None:
-            send_to_firebase(g, n, t)
+            # PrusaSlicer passes a temp file; the real output name is in this variable
+            output = os.environ.get("SLIC3R_PP_OUTPUT_NAME", gcode_file)
+            job = os.path.splitext(os.path.basename(output))[0]
+            send_to_firebase(g, n, t, job)
             print("Zakończono.")
         else:
             print("Nie udało się uzyskać danych o zużyciu filamentu, nie wysyłam do Firebase.")

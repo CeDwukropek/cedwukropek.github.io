@@ -7,22 +7,34 @@ import { useLogs } from "../hooks/useLogs"; // przykład
 import { doc, updateDoc, deleteField } from "firebase/firestore";
 import { db } from "../config/firebase";
 import { LOCATIONS } from "../utils/locations";
+import { SETTINGS_ORDER } from "../utils/settingsOrder";
+import { useAuth } from "../hooks/useAuth";
 
 function FilamentDetail() {
   const { id } = useParams();
   const { logs } = useLogs(); // pobieramy logi globalnie
   const [copied, setCopied] = useState(null);
+  const [noteStatus, setNoteStatus] = useState("");
+  const { isAdmin } = useAuth();
   const { filament, note, setNote, openSections, setOpenSections } =
     useFilament(id);
 
-  const saveNote = () => {
-    localStorage.setItem(`note-${id}`, note);
+  const saveNote = async () => {
+    try {
+      await updateDoc(doc(db, "filaments", id), { note });
+      localStorage.removeItem(`note-${id}`); // migrated from the old browser-only notes
+      setNoteStatus("Zapisano");
+    } catch (e) {
+      setNoteStatus(`Nie udało się zapisać: ${e.message}`);
+    }
   };
 
   const copyValue = (key, val) => {
     const number = val.toString().match(/\d+(\.\d+)?/)?.[0] || val;
-    navigator.clipboard.writeText(number);
-    setCopied(key);
+    navigator.clipboard
+      .writeText(number)
+      .then(() => setCopied(key))
+      .catch(() => setCopied(`${key}#failed`)); // e.g. clipboard blocked by the browser
     setTimeout(() => setCopied(null), 1500);
   };
 
@@ -51,15 +63,6 @@ function FilamentDetail() {
   };
 
   if (!filament) return <p>Ładowanie...</p>;
-
-  // Kolejność wyświetlania ustawień (reszta w oryginalnej kolejności)
-  const SETTINGS_ORDER = [
-    "Filament Details",
-    "Printer Settings",
-    "Printing Speeds",
-    "Retraction",
-    "Ironing",
-  ];
 
   // Przygotuj sekcje ustawień w odpowiedniej kolejności
   const orderedSettings = [];
@@ -106,7 +109,14 @@ function FilamentDetail() {
         ← Powrót
       </Link>
 
-      <h2 className="filament-name">{filament.name}</h2>
+      <div className="detail-title">
+        <h2 className="filament-name">{filament.name}</h2>
+        {isAdmin && (
+          <Link to={`/filament/${id}/edit`} className="button-link">
+            Edytuj
+          </Link>
+        )}
+      </div>
 
       <div className="tags-container">
         {sortedTags.map(({ group, tag }) => (
@@ -146,6 +156,9 @@ function FilamentDetail() {
         </p>
         <p>
           <b>Lokalizacja: </b>
+          {!isAdmin ? (
+            filament.tags?.location?.[0] || "brak"
+          ) : (
           <select
             className="select"
             aria-label="Lokalizacja filamentu"
@@ -159,9 +172,13 @@ function FilamentDetail() {
               </option>
             ))}
           </select>
+          )}
         </p>
         <p>
           <b>Kolor w Bambu: </b>
+          {!isAdmin ? (
+            filament.bambuColor || "brak"
+          ) : (
           <input
             className="select"
             aria-label="Kolor filamentu w Bambu Studio (hex)"
@@ -174,6 +191,7 @@ function FilamentDetail() {
                 setBambuColor(e.target.value);
             }}
           />
+          )}
         </p>
       </div>
 
@@ -198,15 +216,19 @@ function FilamentDetail() {
                 {Object.entries(settings).map(([key, val]) => (
                   <li key={key} className="setting-item">
                     <span className="setting-key">{key}:</span>
-                    <span
+                    <button
+                      type="button"
                       className="setting-value"
-                      onClick={() => copyValue(key, val)}
+                      title="Kliknij, aby skopiować"
+                      onClick={() => copyValue(`${section}/${key}`, val)}
                     >
                       {val}
-                      {copied === key && (
-                        <span className="tooltip">Skopiowano!</span>
+                      {copied?.replace("#failed", "") === `${section}/${key}` && (
+                        <span className="tooltip" role="status">
+                          {copied.endsWith("#failed") ? "Nie udało się skopiować" : "Skopiowano!"}
+                        </span>
                       )}
-                    </span>
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -215,21 +237,34 @@ function FilamentDetail() {
         ))}
       </div>
 
-      <div className="buy-link-container">
-        <a href={filament.buyLink} target="_blank" rel="noreferrer">
-          Kup ten filament
-        </a>
-      </div>
+      {filament.buyLink && (
+        <div className="buy-link-container">
+          <a href={filament.buyLink} target="_blank" rel="noreferrer">
+            Kup ten filament
+          </a>
+        </div>
+      )}
 
-      <h3 className="section-title">Twoje notatki:</h3>
+      <h3 className="section-title">Notatki:</h3>
       <textarea
+        aria-label="Notatki"
         value={note}
-        onChange={(e) => setNote(e.target.value)}
+        readOnly={!isAdmin}
+        onChange={(e) => {
+          setNote(e.target.value);
+          setNoteStatus("");
+        }}
         className="notes-textarea"
+        placeholder={isAdmin ? "Twoje uwagi o tym filamencie…" : "Brak notatek"}
       />
-      <button onClick={saveNote} className="save-button">
-        Zapisz
-      </button>
+      {isAdmin && (
+        <div className="note-actions">
+          <button onClick={saveNote} className="save-button">
+            Zapisz
+          </button>
+          {noteStatus && <small role="status">{noteStatus}</small>}
+        </div>
+      )}
     </div>
   );
 }
