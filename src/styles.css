@@ -27,6 +27,7 @@ body {
   --group-brand: #bcf1f1; /* Light Cyan */
   --group-color: #f3eec5; /* Beige */
   --group-features: #b6e6b6; /* Honeydew */
+  --group-location: #f3d9b1; /* Light sand */
   --quantity-superior: #0090b4;
   --quantity-high: #00a03b;
   --quantity-medium: #997b02;
@@ -49,6 +50,7 @@ body.dark {
   --group-brand: #496468; /* Darker cyan */
   --group-color: #6d6850; /* Darker beige */
   --group-features: #546345; /* Darker honeydew */
+  --group-location: #6b5636; /* Darker sand */
   --quantity-superior: #96eaff;
   --quantity-high: #4ade80;
   --quantity-medium: #facc15;
@@ -484,6 +486,10 @@ body.dark .dark-mode-toggle {
 
 .tag.features {
   background-color: var(--group-features);
+}
+
+.tag.location {
+  background-color: var(--group-location);
 }
 
 .selected-count {

@@ -1,10 +1,17 @@
-import { Doughnut } from "react-chartjs-2";
-import { Chart as ChartJS, ArcElement, Tooltip, Legend, Title } from "chart.js";
+import { Bar } from "react-chartjs-2";
+import {
+  Chart as ChartJS,
+  BarElement,
+  CategoryScale,
+  LinearScale,
+  Tooltip,
+  Title,
+} from "chart.js";
 import { useState } from "react";
 import "./charts.css";
 import { stringToColor } from "../utils/stringToColor.js";
 
-ChartJS.register(ArcElement, Tooltip, Legend, Title);
+ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip, Title);
 
 function Dashboard({ filaments }) {
   const [groupBy, setGroupBy] = useState("color");
@@ -20,6 +27,7 @@ function Dashboard({ filaments }) {
     else if (groupBy === "brand") key = f.tags?.brand?.[0] || "Inne";
     else if (groupBy === "material") key = f.tags?.material?.[0] || "Inne";
     else if (groupBy === "color") key = f.tags?.color?.[0] || "Inne";
+    else if (groupBy === "location") key = f.tags?.location?.[0] || "Brak";
     else key = "Inne";
 
     acc[key] = (acc[key] || 0) + f.quantity;
@@ -27,13 +35,10 @@ function Dashboard({ filaments }) {
     return acc;
   }, {});
 
-  const groupedArray = Object.entries(grouped).map(([label, value]) => {
-    return {
-      label,
-      value,
-      color: stringToColor(label),
-    };
-  });
+  // Sorted descending: horizontal bars instead of a doughnut, so every label gets its own row.
+  const groupedArray = Object.entries(grouped)
+    .map(([label, value]) => ({ label, value, color: stringToColor(label) }))
+    .sort((a, b) => b.value - a.value);
 
   const labels = groupedArray.map((g) => g.label);
   const dataValues = groupedArray.map((g) => g.value);
@@ -46,7 +51,9 @@ function Dashboard({ filaments }) {
         label: "Waga (g)",
         data: dataValues,
         borderColor: colors,
-        backgroundColor: colors.map((c) => c + "55"),
+        backgroundColor: colors.map((c) => c + "99"),
+        borderWidth: 1,
+        borderRadius: 4,
       },
     ],
   };
@@ -54,16 +61,13 @@ function Dashboard({ filaments }) {
   const options = {
     responsive: true,
     maintainAspectRatio: false,
+    indexAxis: "y",
+    scales: {
+      x: { ticks: { callback: (v) => `${v}g` } },
+      y: { ticks: { autoSkip: false } },
+    },
     plugins: {
-      legend: {
-        position: "bottom",
-        labels: {
-          boxWidth: 12,
-          usePointStyle: true,
-          padding: 15,
-          font: { size: 12 },
-        },
-      },
+      legend: { display: false },
       tooltip: {
         callbacks: {
           label: function (ctx) {
@@ -100,6 +104,7 @@ function Dashboard({ filaments }) {
         <option value="brand">Marka</option>
         <option value="material">Materiał</option>
         <option value="name">Nazwa</option>
+        <option value="location">Lokalizacja</option>
       </select>
       <br></br>
       <small>
@@ -111,8 +116,8 @@ function Dashboard({ filaments }) {
         g
       </small>
 
-      <div style={{ height: "400px" }}>
-        <Doughnut data={data} options={options} />
+      <div style={{ height: `${Math.max(200, 60 + labels.length * 28)}px` }}>
+        <Bar data={data} options={options} />
       </div>
     </div>
   );
