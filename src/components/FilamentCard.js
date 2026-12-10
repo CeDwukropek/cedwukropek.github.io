@@ -2,6 +2,23 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { stringToColor } from "../utils/stringToColor";
 import { LOW_STOCK_G } from "../utils/locations";
+import { openSpools, spoolsOf } from "../utils/spools";
+
+export const spoolWord = (n) =>
+  n === 1 ? "szpula" : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? "szpule" : "szpul";
+
+// One bar per spool, as wide as the spool is big.
+export function SpoolMeters({ filament }) {
+  return (
+    <div className="meters" role="img" aria-label={spoolsOf(filament).map((s) => `${Math.round(s.left)} z ${s.size} g`).join(", ")}>
+      {spoolsOf(filament).map((s, i) => (
+        <div key={i} className="meter" style={{ flexGrow: s.size }} title={`${Math.round(s.left)} / ${s.size} g`}>
+          <div style={{ width: `${Math.min(s.left / s.size, 1) * 100}%` }} />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function FilamentCard({ filament }) {
   const tags = filament.tags || {};
@@ -17,14 +34,9 @@ function FilamentCard({ filament }) {
 
   const q = filament.quantity || 0;
   const level = q <= 0 ? "empty" : q < LOW_STOCK_G ? "low" : "ok";
+  const n = openSpools(filament).length;
   const state =
-    level === "empty"
-      ? "Pusta"
-      : level === "low"
-      ? "Kończy się"
-      : q > 1000
-      ? `${(q / 1000).toLocaleString("pl-PL", { maximumFractionDigits: 1 })} szpuli`
-      : "";
+    level === "empty" ? "Pusta" : level === "low" ? "Kończy się" : n > 1 ? `${n} ${spoolWord(n)}` : "";
 
   return (
     <article className={`card spool ${level}`}>
@@ -43,9 +55,7 @@ function FilamentCard({ filament }) {
         <span className="qty">{q.toLocaleString("pl-PL", { maximumFractionDigits: 0 })} g</span>
         {state && <span className="qty-state">{state}</span>}
       </div>
-      <div className="meter" role="presentation">
-        <div style={{ width: `${Math.min(q / 1000, 1) * 100}%` }} />
-      </div>
+      <SpoolMeters filament={filament} />
       <div className="spool-foot">
         <span>{hasTemp ? `${temp} / ${bed}` : "brak ustawień"}</span>
         {tags.location?.[0] && (

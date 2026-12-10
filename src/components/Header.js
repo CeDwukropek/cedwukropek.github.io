@@ -3,11 +3,12 @@ import { Link } from "react-router-dom";
 import DarkModeToggle from "./DarkModeToggle";
 import { useAuth, signInWithGoogle, logOut } from "../hooks/useAuth";
 
-function Header({ darkMode, setDarkMode }) {
+function Header({ children }) {
   const { user, ready } = useAuth();
 
   return (
     <header>
+      <div className="header-inner">
       <Link to="/">
         <h1>
           <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
@@ -18,6 +19,7 @@ function Header({ darkMode, setDarkMode }) {
           <span className="header">Biblioteka Filamentów</span>
         </h1>
       </Link>
+      {children}
       <div className="header-actions">
         {ready &&
           (user ? (
@@ -30,10 +32,8 @@ function Header({ darkMode, setDarkMode }) {
               Zaloguj przez Google
             </button>
           ))}
-        <DarkModeToggle
-          isDarkMode={darkMode}
-          toggleDarkMode={() => setDarkMode(!darkMode)}
-        />
+        <DarkModeToggle />
+      </div>
       </div>
     </header>
   );

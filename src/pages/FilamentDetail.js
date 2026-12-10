@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { SpoolMeters } from "../components/FilamentCard";
+import { spoolsOf } from "../utils/spools";
 import { useParams, Link } from "react-router-dom";
 import "./FilamentDetails.css";
 import { useFilament } from "../hooks/useFilaments";
@@ -148,8 +150,12 @@ function FilamentDetail() {
             }`}
           >
             {filament.quantity}g
+          </span>{" "}
+          <span className="spool-list">
+            ({spoolsOf(filament).map((s) => `${Math.round(s.left)} / ${s.size} g`).join(", ")})
           </span>
         </p>
+        <SpoolMeters filament={filament} />
         <p>
           <b>Kolor: </b>
           {sortedTags[3]?.tag}

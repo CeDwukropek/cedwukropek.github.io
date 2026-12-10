@@ -1,11 +1,20 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 
-function DarkModeToggle({ isDarkMode, toggleDarkMode }) {
+function DarkModeToggle() {
+  // index.js applies the saved theme before the first paint
+  const [isDarkMode, setDarkMode] = useState(document.body.className === "dark");
+
+  useEffect(() => {
+    localStorage.setItem("darkMode", isDarkMode);
+    document.body.className = isDarkMode ? "dark" : "";
+  }, [isDarkMode]);
+
   return (
     <button
-      onClick={toggleDarkMode}
+      onClick={() => setDarkMode(!isDarkMode)}
       className="dark-mode-toggle"
-      aria-label="Toggle Dark Mode"
+      aria-label="Tryb ciemny"
+      aria-pressed={isDarkMode}
     >
       {isDarkMode ? (
         // Sun icon (light mode icon)

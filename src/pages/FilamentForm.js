@@ -6,6 +6,9 @@ import { useFilament } from "../hooks/useFilaments";
 import { useAuth } from "../hooks/useAuth";
 import { LOCATIONS } from "../utils/locations";
 import { SETTINGS_ORDER } from "../utils/settingsOrder";
+import { SPOOL_SIZES, spoolsOf } from "../utils/spools";
+
+const grams = (v) => Number(String(v).replace(",", "."));
 
 const TAG_FIELDS = [
   ["material", "Materiał", "np. PLA"],
@@ -25,7 +28,7 @@ function toForm(f) {
   const tags = f.tags || {};
   return {
     name: f.name || "",
-    quantity: f.quantity ?? "",
+    spools: f.id ? spoolsOf(f) : [{ size: 1000, left: 1000 }],
     location: tags.location?.[0] || "",
     bambuColor: f.bambuColor || "",
     buyLink: f.buyLink || "",
@@ -46,7 +49,7 @@ function FilamentForm() {
   useEffect(() => {
     if (id) {
       // load once, so live updates (e.g. the tracker) don't overwrite what is being typed
-      if (filament && !form) setForm(toForm(filament));
+      if (filament && !form) setForm(toForm({ ...filament, id }));
       return;
     }
     fetch(`${process.env.PUBLIC_URL}/filamentTemplate.json`)
@@ -66,6 +69,8 @@ function FilamentForm() {
   if (!form) return <div className="page narrow">Ładowanie…</div>;
 
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
+  const setSpool = (i, key) => (e) =>
+    setForm({ ...form, spools: form.spools.map((sp, j) => (j === i ? { ...sp, [key]: e.target.value } : sp)) });
   const setSetting = (section, key) => (e) =>
     setForm({
       ...form,
@@ -74,10 +79,12 @@ function FilamentForm() {
 
   const submit = async (e) => {
     e.preventDefault();
-    const quantity = Number(String(form.quantity).replace(",", "."));
+    const spools = form.spools.map((s) => ({ size: grams(s.size), left: grams(s.left) }));
     const hex = form.bambuColor.replace("#", "").trim().toUpperCase();
     if (!form.name.trim()) return alert("Podaj nazwę filamentu.");
-    if (!Number.isFinite(quantity) || quantity < 0) return alert("Ilość musi być liczbą gramów ≥ 0.");
+    if (!spools.length) return alert("Dodaj co najmniej jedną szpulę.");
+    if (spools.some((s) => !(s.size > 0) || !(s.left >= 0) || s.left > s.size))
+      return alert("Każda szpula: rozmiar > 0 i pozostało od 0 do rozmiaru szpuli.");
     if (hex && !/^[0-9A-F]{6}$/.test(hex)) return alert("Kolor w Bambu w formacie hex, np. F72323.");
 
     const tags = { ...(filament?.tags || {}) };
@@ -87,7 +94,8 @@ function FilamentForm() {
 
     const data = {
       name: form.name.trim(),
-      quantity: Math.round(quantity * 100) / 100,
+      spools,
+      quantity: Math.round(spools.reduce((sum, s) => sum + s.left, 0) * 100) / 100,
       tags,
       settings: form.settings,
       buyLink: form.buyLink.trim(),
@@ -137,10 +145,6 @@ function FilamentForm() {
           <input value={form.name} onChange={set("name")} required placeholder="np. PLA Biały Anycubic" />
         </label>
         <label>
-          Ilość (g)
-          <input value={form.quantity} onChange={set("quantity")} inputMode="decimal" required placeholder="1000" />
-        </label>
-        <label>
           Lokalizacja
           <select value={form.location} onChange={set("location")}>
             <option value="">— brak —</option>
@@ -157,6 +161,33 @@ function FilamentForm() {
           Link do sklepu
           <input type="url" value={form.buyLink} onChange={set("buyLink")} placeholder="https://…" />
         </label>
+      </fieldset>
+
+      <fieldset className="spool-editor">
+        <legend>Szpule (zużywane od góry)</legend>
+        {form.spools.map((sp, i) => (
+          <div key={i} className="spool-row">
+            <label>
+              Rozmiar szpuli (g)
+              <input list="spool-sizes" value={sp.size} onChange={setSpool(i, "size")} inputMode="numeric" required />
+            </label>
+            <label>
+              Zostało (g)
+              <input value={sp.left} onChange={setSpool(i, "left")} inputMode="decimal" required />
+            </label>
+            <button type="button" className="danger" onClick={() => setForm({ ...form, spools: form.spools.filter((_, j) => j !== i) })}>
+              Usuń
+            </button>
+          </div>
+        ))}
+        <datalist id="spool-sizes">
+          {SPOOL_SIZES.map((g) => (
+            <option key={g} value={g} />
+          ))}
+        </datalist>
+        <button type="button" className="chip" onClick={() => setForm({ ...form, spools: [...form.spools, { size: 1000, left: 1000 }] })}>
+          + Dodaj szpulę
+        </button>
       </fieldset>
 
       <fieldset>
