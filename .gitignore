@@ -33,3 +33,4 @@ python/data/
 tracker_state.json
 __pycache__/
 .venv/
+kobra_probe_dump.json
